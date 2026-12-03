@@ -1,6 +1,9 @@
 package cl.veterinariasanmarcos.productos.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -10,6 +13,7 @@ import cl.veterinariasanmarcos.productos.dto.DatosProducto;
 import cl.veterinariasanmarcos.productos.model.Producto;
 import cl.veterinariasanmarcos.productos.service.ProductoService;
 
+@SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 @RestController
 @RequestMapping("/api/productos")
 @CrossOrigin(origins = {"http://localhost:5173", "http://127.0.0.1:5173"})
@@ -50,6 +54,7 @@ public class ProductoController {
         summary = "Crear producto de la tienda",
         description = "Agrega un producto al catálogo de la tienda con los datos enviados."
     )
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Producto crear(@Valid @RequestBody DatosProducto datos) {
@@ -60,6 +65,7 @@ public class ProductoController {
         summary = "Actualizar producto de la tienda",
         description = "Modifica los datos del producto de la tienda identificado por su código."
     )
+    @SecurityRequirement(name = "bearerAuth")
     @PutMapping("/{codigo}")
     public Producto actualizar(
         @PathVariable String codigo,
@@ -75,6 +81,7 @@ public class ProductoController {
         summary = "Actualizar stock de la tienda",
         description = "Establece las existencias del producto indicado usando el valor stock del cuerpo de la petición."
     )
+    @SecurityRequirement(name = "bearerAuth")
     @PatchMapping("/{codigo}/stock")
     public Producto stock(
         @PathVariable String codigo,
@@ -90,6 +97,7 @@ public class ProductoController {
         summary = "Eliminar producto de la tienda",
         description = "Retira del catálogo de la tienda el producto identificado por su código."
     )
+    @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/{codigo}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminar(@PathVariable String codigo) {

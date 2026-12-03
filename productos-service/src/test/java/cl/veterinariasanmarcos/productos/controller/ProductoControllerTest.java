@@ -7,6 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.time.Instant;
+import javax.crypto.SecretKey;
+
+import org.springframework.context.annotation.Import;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import cl.veterinariasanmarcos.productos.security.Seguridad;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,7 +30,9 @@ import cl.veterinariasanmarcos.productos.dto.DatosProducto;
 import cl.veterinariasanmarcos.productos.model.Producto;
 import cl.veterinariasanmarcos.productos.service.ProductoService;
 
-@WebMvcTest(ProductoController.class)
+@WebMvcTest(controllers = ProductoController.class, properties = "JWT_SECRET=MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")
+@Import(Seguridad.class)
+@EnableWebSecurity
 public class ProductoControllerTest {
 
     @Autowired
@@ -28,7 +41,38 @@ public class ProductoControllerTest {
     @MockitoBean
     private ProductoService productoService;
 
+    @Autowired
+    private SecretKey claveJwt;
+
     private Producto producto;
+
+    private String bearer(String rol) {
+        var claims = JwtClaimsSet.builder()
+            .issuer("veterinaria-san-marcos")
+            .subject("1")
+            .expiresAt(Instant.now().plusSeconds(60))
+            .claim("roles", List.of(rol))
+            .build();
+        var encabezado = JwsHeader.with(MacAlgorithm.HS256).build();
+        return "Bearer " + NimbusJwtEncoder.withSecretKey(claveJwt).build()
+            .encode(JwtEncoderParameters.from(encabezado, claims)).getTokenValue();
+    }
+
+    @Test
+    void rechazaActualizarProductoSinToken() throws Exception {
+        mockMvc.perform(put("/api/productos/A"))
+            .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(productoService);
+    }
+
+    @Test
+    void rechazaActualizarProductoConTokenDeCliente() throws Exception {
+        mockMvc.perform(put("/api/productos/A").header("Authorization", bearer("CLIENTE")))
+            .andExpect(status().isForbidden());
+
+        verifyNoInteractions(productoService);
+    }
 
     @BeforeEach
     void prepararProducto() {
@@ -79,7 +123,7 @@ public class ProductoControllerTest {
 
         when(productoService.crear(any(DatosProducto.class))).thenReturn(producto);
 
-        mockMvc.perform(post("/api/productos")
+        mockMvc.perform(post("/api/productos").header("Authorization", bearer("ADMINISTRADOR"))
                 .contentType("application/json")
                 .content(productoJson))
                 .andExpect(status().isCreated())
@@ -107,7 +151,7 @@ public class ProductoControllerTest {
         when(productoService.actualizar(eq("A"), any(DatosProducto.class)))
                 .thenReturn(producto);
 
-        mockMvc.perform(put("/api/productos/A")
+        mockMvc.perform(put("/api/productos/A").header("Authorization", bearer("ADMINISTRADOR"))
                 .contentType("application/json")
                 .content(productoJson))
                 .andExpect(status().isOk())
@@ -127,7 +171,7 @@ public class ProductoControllerTest {
         producto.setStock(8);
         when(productoService.actualizarStock("A", 8)).thenReturn(producto);
 
-        mockMvc.perform(patch("/api/productos/A/stock")
+        mockMvc.perform(patch("/api/productos/A/stock").header("Authorization", bearer("ADMINISTRADOR"))
                 .contentType("application/json")
                 .content(stockJson))
                 .andExpect(status().isOk())
@@ -138,7 +182,7 @@ public class ProductoControllerTest {
     void desactivarProducto() throws Exception {
         doNothing().when(productoService).eliminar("A");
 
-        mockMvc.perform(delete("/api/productos/A"))
+        mockMvc.perform(delete("/api/productos/A").header("Authorization", bearer("ADMINISTRADOR")))
                 .andExpect(status().isNoContent());
 
         verify(productoService).eliminar("A");
@@ -152,7 +196,7 @@ public class ProductoControllerTest {
                 }
                 """;
 
-        mockMvc.perform(patch("/api/productos/A/stock")
+        mockMvc.perform(patch("/api/productos/A/stock").header("Authorization", bearer("ADMINISTRADOR"))
                 .contentType("application/json")
                 .content(stockJson))
                 .andExpect(status().isBadRequest());

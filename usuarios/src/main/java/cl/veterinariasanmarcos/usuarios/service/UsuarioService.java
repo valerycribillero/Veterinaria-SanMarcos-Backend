@@ -9,8 +9,15 @@ import cl.veterinariasanmarcos.usuarios.model.Usuario;
 import cl.veterinariasanmarcos.usuarios.repository.UsuarioRepository;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,9 +31,12 @@ public class UsuarioService {
 
     private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository repository, PasswordEncoder passwordEncoder) {
+    private final JwtEncoder jwtEncoder;
+
+    public UsuarioService(UsuarioRepository repository, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtEncoder = jwtEncoder;
     }
 
     public Usuario guardarUsuario(Usuario usuario) {
@@ -65,11 +75,23 @@ public class UsuarioService {
 
         String rol = usuario.getRol().name().toLowerCase(Locale.ROOT);
 
+        Instant ahora = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+            .issuer("veterinaria-san-marcos")
+            .subject(usuario.getId().toString())
+            .issuedAt(ahora)
+            .expiresAt(ahora.plus(Duration.ofMinutes(30)))
+            .claim("roles", List.of(usuario.getRol().name()))
+            .build();
+        JwsHeader encabezado = JwsHeader.with(MacAlgorithm.HS256).build();
+        String accessToken = jwtEncoder.encode(JwtEncoderParameters.from(encabezado, claims)).getTokenValue();
+
         return new SesionUsuario(
             usuario.getId(),
             usuario.getNombre(),
             usuario.getEmail(),
-            rol
+            rol,
+            accessToken
         );
     }
 
