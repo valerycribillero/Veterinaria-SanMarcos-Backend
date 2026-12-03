@@ -21,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
-@WebMvcTest(UsuarioController.class)
+@WebMvcTest(controllers = UsuarioController.class, properties = "JWT_SECRET=MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")
 @Import(Seguridad.class)
 @EnableWebSecurity
 public class IngresoControllerTest {
@@ -35,7 +35,7 @@ public class IngresoControllerTest {
     @Test
     void iniciarSesion() throws Exception {
         when(usuarioService.iniciarSesion(any(DatosIngreso.class)))
-            .thenReturn(new SesionUsuario(1, "Cliente", "cliente@example.com", "cliente"));
+            .thenReturn(new SesionUsuario(1, "Cliente", "cliente@example.com", "cliente", "token-de-prueba"));
 
         mockMvc.perform(post("/registro/login")
                 .header("Origin", "http://localhost:5173")
@@ -47,6 +47,7 @@ public class IngresoControllerTest {
             .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
             .andExpect(jsonPath("$.correo").value("cliente@example.com"))
             .andExpect(jsonPath("$.rol").value("cliente"))
+            .andExpect(jsonPath("$.accessToken").value("token-de-prueba"))
             .andExpect(jsonPath("$.password").doesNotExist());
     }
 

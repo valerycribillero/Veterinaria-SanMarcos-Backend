@@ -8,6 +8,9 @@ import cl.veterinariasanmarcos.usuarios.model.Usuario;
 import cl.veterinariasanmarcos.usuarios.service.UsuarioService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Optional;
 
+@SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 @RestController
 @RequestMapping("/registro")
 @CrossOrigin(origins = {"http://localhost:5173", "http://127.0.0.1:5173"})
@@ -80,6 +84,7 @@ public class UsuarioController {
                 @ApiResponse(responseCode = "400", description = "Datos ingresados incorrectos"),
                 @ApiResponse(responseCode = "500", description = "Error interno del servidor")
             })
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/agregar")
     public ResponseEntity<Usuario> crearPersona(@Valid @RequestBody Usuario usuario) {
         Usuario nuevo = service.guardarUsuario(usuario);
@@ -117,6 +122,7 @@ public class UsuarioController {
                 @ApiResponse(responseCode = "400", description = "Datos ingresados incorrectos"),
                 @ApiResponse(responseCode = "500", description = "Error interno del servidor")
             })
+    @SecurityRequirement(name = "bearerAuth")
     @DeleteMapping("/eliminar/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
         Optional<Usuario> usuario = service.buscarPorId(id);
@@ -139,6 +145,7 @@ public class UsuarioController {
                 @ApiResponse(responseCode = "400", description = "Datos ingresados incorrectos"),
                 @ApiResponse(responseCode = "500", description = "Error interno del servidor")
             })
+    @SecurityRequirement(name = "bearerAuth")
     @PutMapping("/actualizar/{id}")
     public ResponseEntity<Void> actualizar(@PathVariable Integer id, @RequestBody Usuario usuario) {
         Optional<Usuario> existente = service.buscarPorId(id);

@@ -29,6 +29,7 @@ services:
       <<: *eureka-client
       SERVER_ADDRESS: "0.0.0.0"
       SERVER_PORT: "8081"
+      JWT_SECRET: "${JWT_SECRET:?Configura JWT_SECRET en .env}"
       SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/usuarios?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-root}"
       SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:-}"
@@ -94,6 +95,7 @@ services:
       <<: *eureka-client
       SERVER_ADDRESS: "0.0.0.0"
       SERVER_PORT: "8086"
+      JWT_SECRET: "${JWT_SECRET:?Configura JWT_SECRET en .env}"
       SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/productos?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-root}"
       SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:-}"

@@ -11,4 +11,5 @@ public class SesionUsuario {
     private String nombre;
     private String correo;
     private String rol;
+    private String accessToken;
 }
