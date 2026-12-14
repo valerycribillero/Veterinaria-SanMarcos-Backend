@@ -40,8 +40,9 @@ services:
   mensajeria-service:
     depends_on: *mysql-ready
     environment:
-      <<: *mysql-client
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/mensajeria?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://${MENSAJERIA_MYSQL_HOST:-mysql}:3306/mensajeria?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: "${MENSAJERIA_MYSQL_USER:-sanmarcos}"
+      SPRING_DATASOURCE_PASSWORD: "${MENSAJERIA_MYSQL_PASSWORD-${DOCKER_MYSQL_PASSWORD:-sanmarcos-local}}"
 
   mascota:
     depends_on: *mysql-ready

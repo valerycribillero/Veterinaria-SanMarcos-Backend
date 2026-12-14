@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,6 +24,7 @@ import cl.veterinariasanmarcos.mensajeria.model.Contacto;
 import cl.veterinariasanmarcos.mensajeria.service.ContactoService;
 
 @WebMvcTest(ContactoController.class)
+@Import(cl.veterinariasanmarcos.mensajeria.security.Seguridad.class)
 public class ContactoControllerTest {
 
     @Autowired
@@ -29,10 +33,18 @@ public class ContactoControllerTest {
     @MockitoBean
     private ContactoService contactoService;
 
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    private static final String ADMIN = "Bearer token-admin";
+    private static final String CLIENTE = "Bearer token-cliente";
+
     private Contacto contacto;
 
     @BeforeEach
     void prepararContacto() {
+        prepararToken("token-admin", "ADMINISTRADOR");
+        prepararToken("token-cliente", "CLIENTE");
         contacto = new Contacto(
                 "Sofía Pérez",
                 "sofia@example.com",
@@ -42,11 +54,19 @@ public class ContactoControllerTest {
         );
     }
 
+    private void prepararToken(String token, String rol) {
+        when(jwtDecoder.decode(token)).thenReturn(Jwt.withTokenValue(token)
+                .header("alg", "HS256")
+                .subject("1")
+                .claim("roles", List.of(rol))
+                .build());
+    }
+
     @Test
     void listarContactos() throws Exception {
         when(contactoService.listar()).thenReturn(List.of(contacto));
 
-        mockMvc.perform(get("/api/contactos"))
+        mockMvc.perform(get("/api/contactos").header("Authorization", ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombreCompleto").value("Sofía Pérez"));
     }
@@ -78,16 +98,40 @@ public class ContactoControllerTest {
         contacto.marcarAtendido();
         when(contactoService.marcarAtendido(1L)).thenReturn(contacto);
 
-        mockMvc.perform(put("/api/contactos/1/atendido"))
+        mockMvc.perform(put("/api/contactos/1/atendido").header("Authorization", ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("ATENDIDO"));
+    }
+
+    @Test
+    void rechazarRespuestaEnBlanco() throws Exception {
+        mockMvc.perform(post("/api/contactos/1/respuesta")
+                .header("Authorization", ADMIN)
+                .contentType("application/json")
+                .content("{\"respuesta\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(contactoService);
+    }
+
+    @Test
+    void impedirResponderYAtenderSinRolAdministrador() throws Exception {
+        mockMvc.perform(post("/api/contactos/1/respuesta")
+                .header("Authorization", CLIENTE)
+                .contentType("application/json")
+                .content("{\"respuesta\":\"Gracias por tu consulta\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/contactos/1/atendido").header("Authorization", CLIENTE))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(contactoService);
     }
 
     @Test
     void eliminarContacto() throws Exception {
         doNothing().when(contactoService).eliminar(1L);
 
-        mockMvc.perform(delete("/api/contactos/1"))
+        mockMvc.perform(delete("/api/contactos/1").header("Authorization", ADMIN))
                 .andExpect(status().isNoContent());
 
         verify(contactoService).eliminar(1L);
@@ -122,7 +166,7 @@ public class ContactoControllerTest {
                 )
         );
 
-        mockMvc.perform(put("/api/contactos/99/atendido"))
+        mockMvc.perform(put("/api/contactos/99/atendido").header("Authorization", ADMIN))
                 .andExpect(status().isNotFound());
     }
 }

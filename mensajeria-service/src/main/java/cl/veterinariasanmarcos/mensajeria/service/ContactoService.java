@@ -42,8 +42,22 @@ public class ContactoService {
     }
 
     @Transactional
+    public Contacto responder(Long id, String respuesta) {
+        Contacto contacto = buscar(id);
+        if (contacto.getEstado() == Contacto.Estado.ATENDIDO || contacto.getRespuesta() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El mensaje ya fue respondido o atendido.");
+        }
+
+        contacto.registrarRespuesta(respuesta);
+        return contacto;
+    }
+
+    @Transactional
     public Contacto marcarAtendido(Long id) {
         Contacto contacto = buscar(id);
+        if (contacto.getEstado() == Contacto.Estado.PENDIENTE && contacto.getRespuesta() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registra una respuesta antes de marcar el mensaje como atendido.");
+        }
         contacto.marcarAtendido();
         return contacto;
     }
@@ -55,7 +69,7 @@ public class ContactoService {
 
     private Contacto buscar(Long id) {
         return repository
-                .findById(id)
+                .buscarParaActualizar(id)
                 .orElseThrow(
                         () ->
                                 new ResponseStatusException(

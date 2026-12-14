@@ -52,6 +52,9 @@ public class Contacto {
     )
     private String mensaje;
 
+    @Column(columnDefinition = "TEXT")
+    private String respuesta;
+
     @Column(
         name = "fecha_creacion",
         nullable = false,
@@ -115,6 +118,15 @@ public class Contacto {
 
     public Estado getEstado() {
         return estado;
+    }
+
+    public String getRespuesta() {
+        return respuesta;
+    }
+
+    public void registrarRespuesta(String respuesta) {
+        this.respuesta = respuesta;
+        marcarAtendido();
     }
 
     public void marcarAtendido() {

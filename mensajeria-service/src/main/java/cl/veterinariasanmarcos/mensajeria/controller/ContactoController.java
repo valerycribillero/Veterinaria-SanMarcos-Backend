@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import cl.veterinariasanmarcos.mensajeria.dto.NuevoContacto;
+import cl.veterinariasanmarcos.mensajeria.dto.RespuestaContacto;
 import cl.veterinariasanmarcos.mensajeria.model.Contacto;
 import cl.veterinariasanmarcos.mensajeria.service.ContactoService;
 import jakarta.validation.Valid;
@@ -50,9 +51,15 @@ public class ContactoController {
         return service.listar();
     }
 
+    @Operation(summary = "Registrar respuesta y marcar el mensaje como atendido")
+    @PostMapping("/{id}/respuesta")
+    public Contacto responder(@PathVariable Long id, @Valid @RequestBody RespuestaContacto datos) {
+        return service.responder(id, datos.respuesta());
+    }
+
     @Operation(
         summary = "Marcar mensaje como atendido",
-        description = "Actualiza el mensaje indicado por ID para que quede marcado como atendido."
+        description = "Marca el mensaje como atendido después de registrar una respuesta."
     )
     @PutMapping("/{id}/atendido")
     public Contacto marcarAtendido(@PathVariable Long id) {
