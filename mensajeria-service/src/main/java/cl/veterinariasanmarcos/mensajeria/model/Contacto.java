@@ -1,6 +1,7 @@
 package cl.veterinariasanmarcos.mensajeria.model;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,7 +18,8 @@ public class Contacto {
 
     public enum Estado {
         PENDIENTE,
-        ATENDIDO
+        ATENDIDO,
+        FINALIZADO
     }
 
     @Id
@@ -52,12 +54,27 @@ public class Contacto {
     )
     private String mensaje;
 
+    @Column(columnDefinition = "TEXT")
+    private String respuesta;
+
     @Column(
         name = "fecha_creacion",
         nullable = false,
         updatable = false
     )
     private LocalDateTime fechaCreacion;
+
+    @Column(name = "usuario_id")
+    private Long usuarioId;
+
+    @Column(name = "fecha_actividad", nullable = false)
+    private LocalDateTime fechaActividad;
+
+    @Column(name = "leido_admin_hasta")
+    private Long leidoAdministradorHasta;
+
+    @Column(name = "leido_cliente_hasta", nullable = false)
+    private long leidoClienteHasta;
 
     @Enumerated(EnumType.STRING)
     @Column(
@@ -81,7 +98,8 @@ public class Contacto {
         this.telefono = telefono;
         this.asunto = asunto;
         this.mensaje = mensaje;
-        this.fechaCreacion = LocalDateTime.now();
+        this.fechaCreacion = LocalDateTime.now(ZoneOffset.UTC);
+        this.fechaActividad = fechaCreacion;
         this.estado = Estado.PENDIENTE;
     }
 
@@ -113,8 +131,55 @@ public class Contacto {
         return fechaCreacion;
     }
 
+    public LocalDateTime getFechaActividad() {
+        return fechaActividad;
+    }
+
+    public Long getUsuarioId() {
+        return usuarioId;
+    }
+
+    public void vincularUsuario(Long usuarioId) {
+        this.usuarioId = usuarioId;
+    }
+
     public Estado getEstado() {
         return estado;
+    }
+
+    public String getRespuesta() {
+        return respuesta;
+    }
+
+    public void registrarRespuesta(String respuesta) {
+        this.respuesta = respuesta;
+        this.fechaActividad = LocalDateTime.now(ZoneOffset.UTC);
+        marcarAtendido();
+    }
+
+    public void registrarSeguimiento() {
+        this.estado = Estado.PENDIENTE;
+        this.fechaActividad = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    public void finalizar() {
+        if (estado != Estado.FINALIZADO) {
+            this.estado = Estado.FINALIZADO;
+            this.fechaActividad = LocalDateTime.now(ZoneOffset.UTC);
+        }
+    }
+
+    public void reabrir(Estado estadoAnterior) {
+        this.estado = estadoAnterior;
+        this.fechaActividad = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    public void marcarLeidoPorAdministrador(long hastaId) {
+        this.leidoAdministradorHasta = Math.max(leidoAdministradorHasta == null ? 0 : leidoAdministradorHasta, hastaId);
+    }
+
+    public void marcarLeidoPorCliente(long hastaId) {
+        this.leidoClienteHasta = Math.max(leidoClienteHasta, hastaId);
     }
 
     public void marcarAtendido() {
