@@ -19,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
+import cl.veterinariasanmarcos.mensajeria.dto.ContactoListado;
 import cl.veterinariasanmarcos.mensajeria.dto.NuevoContacto;
 import cl.veterinariasanmarcos.mensajeria.model.Contacto;
 import cl.veterinariasanmarcos.mensajeria.service.ContactoService;
@@ -64,11 +65,12 @@ public class ContactoControllerTest {
 
     @Test
     void listarContactos() throws Exception {
-        when(contactoService.listar()).thenReturn(List.of(contacto));
+        when(contactoService.listar()).thenReturn(List.of(ContactoListado.desde(contacto, true)));
 
         mockMvc.perform(get("/api/contactos").header("Authorization", ADMIN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombreCompleto").value("Sofía Pérez"));
+                .andExpect(jsonPath("$[0].nombreCompleto").value("Sofía Pérez"))
+                .andExpect(jsonPath("$[0].sinLeer").value(true));
     }
 
     @Test
@@ -83,7 +85,7 @@ public class ContactoControllerTest {
                 }
                 """;
 
-        when(contactoService.crear(any(NuevoContacto.class))).thenReturn(contacto);
+        when(contactoService.crear(any(NuevoContacto.class), isNull())).thenReturn(contacto);
 
         mockMvc.perform(post("/api/contactos")
                 .contentType("application/json")
@@ -91,6 +93,47 @@ public class ContactoControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.correo").value("sofia@example.com"))
                 .andExpect(jsonPath("$.estado").value("PENDIENTE"));
+    }
+
+    @Test
+    void vincularContactoALaIdentidadDelCliente() throws Exception {
+        when(contactoService.crear(any(NuevoContacto.class), eq(1L))).thenReturn(contacto);
+
+        mockMvc.perform(post("/api/contactos")
+                .header("Authorization", CLIENTE)
+                .contentType("application/json")
+                .content("""
+                        {
+                            "nombreCompleto":"Sofia",
+                            "correo":"sofia@example.com",
+                            "asunto":"Horarios",
+                            "mensaje":"Consulta"
+                        }
+                        """))
+                .andExpect(status().isCreated());
+
+        verify(contactoService).crear(any(NuevoContacto.class), eq(1L));
+    }
+
+    @Test
+    void clientePuedeConsultarSuConversacionYResponderEnElla() throws Exception {
+        when(contactoService.historialDelCliente(42L, 1L)).thenReturn(List.of());
+        when(contactoService.responderComoCliente(42L, 1L, "Gracias")).thenReturn(contacto);
+
+        mockMvc.perform(get("/api/contactos/mis-conversaciones/42/mensajes").header("Authorization", CLIENTE))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/contactos/mis-conversaciones/42/mensajes")
+                .header("Authorization", CLIENTE)
+                .contentType("application/json")
+                .content("{\"respuesta\":\"Gracias\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/contactos/mis-conversaciones"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/contactos/42/mensajes").header("Authorization", CLIENTE))
+                .andExpect(status().isForbidden());
+
+        verify(contactoService).historialDelCliente(42L, 1L);
+        verify(contactoService).responderComoCliente(42L, 1L, "Gracias");
     }
 
     @Test
@@ -125,6 +168,51 @@ public class ContactoControllerTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(contactoService);
+    }
+
+    @Test
+    void soloElAdministradorPuedeFinalizar() throws Exception {
+        contacto.finalizar();
+        when(contactoService.finalizar(42L)).thenReturn(contacto);
+
+        mockMvc.perform(put("/api/contactos/42/finalizado"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/contactos/42/finalizado").header("Authorization", CLIENTE))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/contactos/42/finalizado").header("Authorization", ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("FINALIZADO"));
+
+        verify(contactoService).finalizar(42L);
+    }
+
+    @Test
+    void aplicaLosPermisosDeReaperturaYLectura() throws Exception {
+        when(contactoService.reabrir(42L)).thenReturn(contacto);
+
+        mockMvc.perform(put("/api/contactos/42/reabierto").header("Authorization", CLIENTE))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/contactos/42/reabierto").header("Authorization", ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"));
+        mockMvc.perform(put("/api/contactos/mis-conversaciones/42/leido")
+                .header("Authorization", CLIENTE)
+                .contentType("application/json")
+                .content("""
+                        {"hastaId":7}
+                        """))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put("/api/contactos/42/leido")
+                .header("Authorization", CLIENTE)
+                .contentType("application/json")
+                .content("""
+                        {"hastaId":7}
+                        """))
+                .andExpect(status().isForbidden());
+
+        verify(contactoService).reabrir(42L);
+        verify(contactoService).marcarLeidoComoCliente(42L, 1L, 7L);
+        verify(contactoService, never()).marcarLeido(anyLong(), anyLong());
     }
 
     @Test

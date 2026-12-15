@@ -54,6 +54,8 @@ public class Seguridad {
             .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/contactos").permitAll()
+                .requestMatchers("/api/contactos/mis-conversaciones", "/api/contactos/mis-conversaciones/**")
+                    .hasRole("CLIENTE")
                 .requestMatchers("/api/contactos", "/api/contactos/**").hasRole("ADMINISTRADOR")
                 .anyRequest().permitAll())
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(autenticacion)))
